@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spike Detector — Kelviq</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+        background: #f9fafb;
+        color: #111827;
+        display: flex;
+        min-height: 100vh;
+      }
+
+      /* ── Sidebar ── */
+      .sidebar {
+        width: 220px;
+        min-height: 100vh;
+        background: #fff;
+        border-right: 1px solid #e5e7eb;
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        flex-shrink: 0;
+      }
+
+      .sidebar-logo {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 20px 20px 16px;
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .logo-icon {
+        width: 28px;
+        height: 28px;
+        background: #111827;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+      }
+
+      .logo-text {
+        font-size: 15px;
+        font-weight: 600;
+        color: #111827;
+        letter-spacing: -0.3px;
+      }
+
+      .sidebar-user {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 20px;
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .user-avatar {
+        width: 30px;
+        height: 30px;
+        background: #fde68a;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: #92400e;
+        flex-shrink: 0;
+      }
+
+      .user-info {
+        overflow: hidden;
+      }
+
+      .user-name {
+        font-size: 13px;
+        font-weight: 500;
+        color: #111827;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .user-email {
+        font-size: 11px;
+        color: #9ca3af;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sidebar-nav {
+        padding: 12px 10px;
+        flex: 1;
+      }
+
+      .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        font-size: 13.5px;
+        color: #6b7280;
+        cursor: pointer;
+        transition:
+          background 0.1s,
+          color 0.1s;
+        margin-bottom: 1px;
+        text-decoration: none;
+      }
+
+      .nav-item:hover {
+        background: #f3f4f6;
+        color: #111827;
+      }
+
+      .nav-item.active {
+        background: #eef2ff;
+        color: #4f46e5;
+        font-weight: 500;
+      }
+
+      .nav-item svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
+
+      .nav-section-label {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 12px 10px 4px;
+      }
+
+      /* ── Main ── */
+      .main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .topbar {
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+        padding: 0 28px;
+        height: 54px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+
+      .topbar-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #111827;
+      }
+
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .last-updated {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+
+      .refresh-btn {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12.5px;
+        color: #6b7280;
+        background: none;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 5px 10px;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          color 0.15s;
+      }
+
+      .refresh-btn:hover {
+        border-color: #6366f1;
+        color: #6366f1;
+      }
+
+      .content {
+        padding: 28px;
+        overflow-y: auto;
+        flex: 1;
+      }
+
+      /* ── Stat cards ── */
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+
+      .stat-card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 18px 20px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        color: #6b7280;
+        margin-bottom: 8px;
+        font-weight: 400;
+      }
+
+      .stat-value {
+        font-size: 22px;
+        font-weight: 600;
+        color: #111827;
+        letter-spacing: -0.5px;
+        margin-bottom: 4px;
+      }
+
+      .stat-delta {
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+
+      .delta-up {
+        color: #16a34a;
+      }
+      .delta-down {
+        color: #dc2626;
+      }
+      .delta-neutral {
+        color: #9ca3af;
+      }
+
+      /* ── Table card ── */
+      .table-card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+
+      .table-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .table-header-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+      }
+
+      .table-header-sub {
+        font-size: 12px;
+        color: #9ca3af;
+        margin-top: 2px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      thead th {
+        text-align: left;
+        padding: 10px 20px;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #6b7280;
+        background: #f9fafb;
+        border-bottom: 1px solid #f3f4f6;
+        white-space: nowrap;
+      }
+
+      tbody tr {
+        border-bottom: 1px solid #f9fafb;
+        transition: background 0.1s;
+      }
+
+      tbody tr:last-child {
+        border-bottom: none;
+      }
+      tbody tr:hover {
+        background: #fafafa;
+      }
+
+      tbody td {
+        padding: 14px 20px;
+        font-size: 13.5px;
+        color: #374151;
+        vertical-align: middle;
+      }
+
+      .customer-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .customer-dot {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      .customer-name-text {
+        font-size: 13.5px;
+        font-weight: 500;
+        color: #111827;
+      }
+
+      /* ── Badges ── */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 500;
+      }
+
+      .badge-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .badge.normal {
+        background: #f0fdf4;
+        color: #16a34a;
+      }
+
+      .badge.normal .badge-dot {
+        background: #16a34a;
+      }
+
+      .badge.anomaly {
+        background: #fef2f2;
+        color: #dc2626;
+      }
+
+      .badge.anomaly .badge-dot {
+        background: #dc2626;
+        animation: pulse 1.2s infinite;
+      }
+
+      .badge.insufficient_data,
+      .badge.no_data {
+        background: #f3f4f6;
+        color: #6b7280;
+      }
+
+      .badge.insufficient_data .badge-dot,
+      .badge.no_data .badge-dot {
+        background: #d1d5db;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      /* ── Z-score bar ── */
+      .zscore-cell {
+        min-width: 120px;
+      }
+
+      .zscore-bar-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .zscore-bar-bg {
+        flex: 1;
+        height: 4px;
+        background: #f3f4f6;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .zscore-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.4s ease;
+      }
+
+      .zscore-val {
+        font-size: 12px;
+        font-weight: 500;
+        min-width: 32px;
+        text-align: right;
+      }
+
+      .z-normal .zscore-bar-fill {
+        background: #16a34a;
+      }
+      .z-normal .zscore-val {
+        color: #16a34a;
+      }
+
+      .z-warn .zscore-bar-fill {
+        background: #f59e0b;
+      }
+      .z-warn .zscore-val {
+        color: #f59e0b;
+      }
+
+      .z-alert .zscore-bar-fill {
+        background: #dc2626;
+      }
+      .z-alert .zscore-val {
+        color: #dc2626;
+      }
+
+      .z-none .zscore-bar-fill {
+        background: #e5e7eb;
+      }
+      .z-none .zscore-val {
+        color: #9ca3af;
+      }
+
+      /* ── Colors per customer ── */
+      .dot-0 {
+        background: #ede9fe;
+        color: #7c3aed;
+      }
+      .dot-1 {
+        background: #fce7f3;
+        color: #be185d;
+      }
+      .dot-2 {
+        background: #dbeafe;
+        color: #1d4ed8;
+      }
+      .dot-3 {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .dot-4 {
+        background: #fff7ed;
+        color: #c2410c;
+      }
+
+      .usage-num {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── Empty state ── */
+      .empty-row td {
+        text-align: center;
+        padding: 48px 20px;
+        color: #9ca3af;
+        font-size: 13.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon">K</div>
+        <span class="logo-text">Kelviq</span>
+      </div>
+
+      <div class="sidebar-user">
+        <div class="user-avatar">A</div>
+        <div class="user-info">
+          <div class="user-name">Alicia Chen</div>
+          <div class="user-email">alicia@acme.com</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a class="nav-item" href="#">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <rect x="1" y="1" width="6" height="6" rx="1" />
+            <rect x="9" y="1" width="6" height="6" rx="1" />
+            <rect x="1" y="9" width="6" height="6" rx="1" />
+            <rect x="9" y="9" width="6" height="6" rx="1" />
+          </svg>
+          Overview
+        </a>
+        <a class="nav-item" href="#">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <polyline points="1,11 5,7 8,9 11,4 15,6" />
+          </svg>
+          Analytics
+        </a>
+
+        <div class="nav-section-label">Customers</div>
+        <a class="nav-item active" href="#">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="8" cy="5" r="3" />
+            <path d="M2 14c0-3 2.7-5 6-5s6 2 6 5" />
+          </svg>
+          Spike detector
+        </a>
+
+        <div class="nav-section-label">Billing</div>
+        <a class="nav-item" href="#">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <rect x="1" y="3" width="14" height="10" rx="1.5" />
+            <line x1="1" y1="7" x2="15" y2="7" />
+          </svg>
+          Usage billing
+        </a>
+        <a class="nav-item" href="#">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path d="M8 1v14M3 5h7a2 2 0 010 4H5a2 2 0 000 4h8" />
+          </svg>
+          Payouts
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <div class="topbar">
+        <span class="topbar-title">Spike detector</span>
+        <div class="topbar-right">
+          <span class="last-updated" id="last-updated">—</span>
+          <button class="refresh-btn" onclick="fetchAndRender()">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="1,4 1,1 4,1" />
+              <polyline points="15,12 15,15 12,15" />
+              <path d="M1 1 A7 7 0 0 1 15 8" />
+              <path d="M15 15 A7 7 0 0 1 1 8" />
+            </svg>
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <div class="content">
+        <!-- Stat cards -->
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-label">Customers tracked</div>
+            <div class="stat-value" id="stat-total">—</div>
+            <div class="stat-delta delta-neutral">across all plans</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Anomalies detected</div>
+            <div class="stat-value" id="stat-anomalies">—</div>
+            <div class="stat-delta" id="stat-anomalies-delta">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Highest Z-score</div>
+            <div class="stat-value" id="stat-max-z">—</div>
+            <div class="stat-delta delta-neutral" id="stat-max-z-customer">
+              —
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Detection status</div>
+            <div
+              class="stat-value"
+              style="font-size: 16px; padding-top: 4px"
+              id="stat-status"
+            >
+              —
+            </div>
+            <div class="stat-delta delta-neutral">updates every 5 min</div>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-card">
+          <div class="table-header">
+            <div>
+              <div class="table-header-title">Customer usage</div>
+              <div class="table-header-sub">
+                Z-score anomaly detection · 30-day rolling baseline
+              </div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Status</th>
+                <th>Current tokens</th>
+                <th>Baseline avg</th>
+                <th>Std dev</th>
+                <th>Z-score</th>
+                <th>Data points</th>
+              </tr>
+            </thead>
+            <tbody id="table-body">
+              <tr class="empty-row">
+                <td colspan="7">Loading customer data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const DOT_COLORS = ["dot-0", "dot-1", "dot-2", "dot-3", "dot-4"];
+
+      function initials(name) {
+        return name
+          .split(" ")
+          .map((w) => w[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase();
+      }
+
+      function zClass(z) {
+        if (z === null || z === undefined) return "z-none";
+        if (z > 3) return "z-alert";
+        if (z > 1.5) return "z-warn";
+        return "z-normal";
+      }
+
+      // Z-score bar width capped at 100%, scaled so z=6 = 100%
+      function zBarWidth(z) {
+        if (z === null || z === undefined) return 0;
+        return Math.min((Math.abs(z) / 6) * 100, 100).toFixed(1);
+      }
+
+      function badgeHtml(status) {
+        const labels = {
+          anomaly: "Anomaly",
+          normal: "Normal",
+          insufficient_data: "Building baseline",
+          no_data: "No data",
+        };
+        const label = labels[status] || status;
+        return `<span class="badge ${status}"><span class="badge-dot"></span>${label}</span>`;
+      }
+
+      function fmt(n) {
+        if (n === null || n === undefined) return "—";
+        return Number(n).toLocaleString();
+      }
+
+      function renderRow(c, idx) {
+        const zc = zClass(c.zScore);
+        const width = zBarWidth(c.zScore);
+        const zDisplay =
+          c.zScore !== null && c.zScore !== undefined ? c.zScore : "—";
+
+        return `
+      <tr>
+        <td>
+          <div class="customer-cell">
+            <div class="customer-dot ${DOT_COLORS[idx % 5]}">${initials(c.customerName)}</div>
+            <span class="customer-name-text">${c.customerName}</span>
+          </div>
+        </td>
+        <td>${badgeHtml(c.status)}</td>
+        <td class="usage-num">${fmt(c.currentUsage)}</td>
+        <td class="usage-num">${fmt(c.mean)}</td>
+        <td class="usage-num">${fmt(c.stdDev)}</td>
+        <td class="zscore-cell">
+          <div class="zscore-bar-wrap ${zc}">
+            <div class="zscore-bar-bg">
+              <div class="zscore-bar-fill" style="width:${width}%"></div>
+            </div>
+            <span class="zscore-val">${zDisplay}</span>
+          </div>
+        </td>
+        <td>${c.dataPoints}</td>
+      </tr>
+    `;
+      }
+
+      function updateStats(customers) {
+        const total = customers.length;
+        const anomalies = customers.filter(
+          (c) => c.status === "anomaly",
+        ).length;
+        const zScores = customers
+          .map((c) => c.zScore)
+          .filter((z) => z !== null && z !== undefined);
+        const maxZ = zScores.length ? Math.max(...zScores) : null;
+        const maxCustomer =
+          maxZ !== null
+            ? customers.find((c) => c.zScore === maxZ)?.customerName
+            : null;
+
+        document.getElementById("stat-total").textContent = total;
+        document.getElementById("stat-anomalies").textContent = anomalies;
+
+        const anomalyDelta = document.getElementById("stat-anomalies-delta");
+        if (anomalies > 0) {
+          anomalyDelta.textContent = `${anomalies} customer${anomalies > 1 ? "s" : ""} need attention`;
+          anomalyDelta.className = "stat-delta delta-down";
+        } else {
+          anomalyDelta.textContent = "All customers normal";
+          anomalyDelta.className = "stat-delta delta-up";
+        }
+
+        document.getElementById("stat-max-z").textContent =
+          maxZ !== null ? maxZ : "—";
+        document.getElementById("stat-max-z-customer").textContent =
+          maxCustomer || "—";
+
+        const statusEl = document.getElementById("stat-status");
+        if (anomalies > 0) {
+          statusEl.innerHTML =
+            '<span style="color:#dc2626">⚠ Alert active</span>';
+        } else {
+          statusEl.innerHTML = '<span style="color:#16a34a">✓ All clear</span>';
+        }
+      }
+
+      async function fetchAndRender() {
+        try {
+          const res = await fetch("/status");
+          const data = await res.json();
+
+          document.getElementById("last-updated").textContent =
+            `Updated ${new Date(data.lastUpdated).toLocaleTimeString()}`;
+
+          const customers = data.customers;
+          updateStats(customers);
+
+          if (customers.length === 0) {
+            document.getElementById("table-body").innerHTML = `
+          <tr class="empty-row"><td colspan="7">No customers found.</td></tr>
+        `;
+            return;
+          }
+
+          document.getElementById("table-body").innerHTML = customers
+            .map((c, i) => renderRow(c, i))
+            .join("");
+        } catch (err) {
+          console.error("Failed to fetch status:", err);
+          document.getElementById("last-updated").textContent =
+            "Failed to load";
+        }
+      }
+
+      fetchAndRender();
+      setInterval(fetchAndRender, 30000);
+    </script>
+  </body>
+</html>

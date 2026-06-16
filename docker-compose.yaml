@@ -1,0 +1,47 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+
+  server:
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL}
+      - EMAIL_FROM=${EMAIL_FROM}
+      - EMAIL_TO=${EMAIL_TO}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD}
+    depends_on:
+      - redis
+    command: node src/server.js
+
+  worker:
+    build: .
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL}
+      - EMAIL_FROM=${EMAIL_FROM}
+      - EMAIL_TO=${EMAIL_TO}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD}
+    depends_on:
+      - redis
+    command: node src/worker.js
+
+  mock-generator:
+    build: .
+    environment:
+      - INGEST_URL=http://server:3000/ingest
+    depends_on:
+      - server
+    command: node src/mockGenerator.js
+
+volumes:
+  redis_data:
